@@ -1,0 +1,803 @@
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 40%, #312e81 70%, #1e293b 100%);
+    background-attachment: fixed;
+    color: #f1f5f9;
+    min-height: 100vh;
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  
+  .container { max-width: 1280px; margin: 0 auto; }
+  
+  .env-banner {
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: 12px;
+    padding: 12px 18px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    display: none;
+    line-height: 1.5;
+  }
+  .env-banner.show { display: block; }
+  .env-banner strong { color: #fcd34d; }
+  
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 32px;
+    padding: 8px 4px;
+    animation: fadeIn 0.6s ease;
+  }
+  
+  .greeting { font-size: 32px; font-weight: 600; letter-spacing: -0.5px; }
+  .subgreeting { font-size: 14px; opacity: 0.6; margin-top: 4px; }
+  
+  .clock-wrap { text-align: right; }
+  .time { font-size: 56px; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+  .date { font-size: 14px; opacity: 0.65; margin-top: 6px; }
+  
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr 1fr;
+    grid-template-areas:
+      "weather stocks coins"
+      "news news news";
+    gap: 20px;
+    animation: fadeIn 0.8s ease;
+  }
+  
+  .card {
+    background: rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    padding: 24px;
+    transition: border-color 0.2s ease;
+    min-height: 200px;
+  }
+  .card:hover { border-color: rgba(255, 255, 255, 0.15); }
+  
+  .card-weather { grid-area: weather; }
+  .card-stocks { grid-area: stocks; }
+  .card-coins { grid-area: coins; }
+  .card-news { grid-area: news; }
+  
+  #news-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 32px;
+  }
+  #news-content > .loading,
+  #news-content > .error-state { grid-column: span 2; }
+  
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+  
+  .card-title {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    opacity: 0.6;
+    font-weight: 600;
+  }
+  
+  .refresh-btn {
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: all 0.2s;
+  }
+  .refresh-btn:hover { color: white; background: rgba(255, 255, 255, 0.08); }
+  .refresh-btn.spinning { animation: spin 1s linear infinite; }
+  
+  .weather-main { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .weather-icon { font-size: 56px; line-height: 1; }
+  .weather-temp { font-size: 44px; font-weight: 200; letter-spacing: -1px; line-height: 1; }
+  .weather-label { font-size: 13px; opacity: 0.7; margin-top: 6px; }
+  .weather-info { font-size: 13px; opacity: 0.7; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .weather-info-row { display: flex; justify-content: space-between; padding: 4px 0; }
+  
+  .news-item {
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    transition: padding-left 0.2s;
+    animation: newsFadeIn 0.4s ease;
+  }
+  .news-item:hover { padding-left: 6px; }
+  
+  @keyframes newsFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  
+  .news-category {
+    display: inline-block;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(99, 102, 241, 0.25);
+    color: #a5b4fc;
+    margin-bottom: 6px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .news-category.주요 { background: rgba(99, 102, 241, 0.25); color: #a5b4fc; }
+  .news-category.경제 { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+  .news-category.IT { background: rgba(236, 72, 153, 0.2); color: #f9a8d4; }
+  
+  .news-title { font-size: 14.5px; font-weight: 500; line-height: 1.4; }
+  .news-summary { font-size: 12.5px; opacity: 0.65; margin-top: 4px; line-height: 1.4; }
+  
+  .stock-controls { display: flex; gap: 8px; margin-bottom: 14px; }
+  .stock-search {
+    flex: 1;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    color: white;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+    font-family: inherit;
+  }
+  .stock-search:focus {
+    border-color: rgba(99, 102, 241, 0.5);
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .stock-search::placeholder { color: rgba(255, 255, 255, 0.3); }
+  
+  .stock-add-btn {
+    padding: 10px 18px;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    border: none;
+    border-radius: 10px;
+    color: white;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: opacity 0.2s, transform 0.1s;
+    font-family: inherit;
+  }
+  .stock-add-btn:hover { opacity: 0.9; }
+  .stock-add-btn:active { transform: scale(0.97); }
+  .stock-add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  
+  .stock-item, .coin-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .stock-item:last-child, .coin-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .stock-item:first-child, .coin-item:first-child { padding-top: 0; }
+  
+  .item-name { font-weight: 500; font-size: 14.5px; }
+  .item-ticker { font-size: 11.5px; opacity: 0.5; margin-top: 2px; letter-spacing: 0.3px; }
+  
+  .price-wrap { display: flex; align-items: center; gap: 12px; }
+  .price-info { text-align: right; }
+  
+  .item-price { font-variant-numeric: tabular-nums; font-weight: 500; font-size: 14.5px; }
+  
+  .change-up { color: #f87171; }
+  .change-down { color: #60a5fa; }
+  .change-info { font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  
+  .remove-btn {
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    transition: all 0.15s;
+  }
+  .remove-btn:hover { color: #f87171; background: rgba(239, 68, 68, 0.1); }
+  
+  .loading { opacity: 0.5; font-size: 13px; padding: 20px 0; text-align: center; }
+  .empty-state { text-align: center; padding: 30px 0; opacity: 0.4; font-size: 13px; }
+  .error-state { color: #fca5a5; font-size: 13px; padding: 16px 0; text-align: center; line-height: 1.5; }
+  
+  .skeleton {
+    background: linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 8px;
+  }
+  
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  
+  @media (max-width: 900px) {
+    .grid {
+      grid-template-columns: 1fr;
+      grid-template-areas: "weather" "stocks" "coins" "news";
+    }
+    #news-content { grid-template-columns: 1fr; }
+    header { flex-direction: column; align-items: flex-start; gap: 16px; }
+    .clock-wrap { text-align: left; }
+    .time { font-size: 44px; }
+    .greeting { font-size: 26px; }
+  }
+</style>
+
+<div class="container">
+  <div id="env-banner" class="env-banner">
+    <strong>⚠️ 인라인 미리보기 안내</strong><br>
+    이 페이지는 보안 정책상 외부 API에 접근할 수 없는 환경에서 렌더링되고 있어요. 실시간 데이터를 보려면 <strong>다운로드 후 브라우저에서 직접 열거나, 웹에 호스팅</strong>해 주세요.
+  </div>
+  
+  <header>
+    <div>
+      <div class="greeting" id="greeting">안녕하세요</div>
+      <div class="subgreeting" id="subgreeting">오늘도 좋은 하루 보내세요</div>
+    </div>
+    <div class="clock-wrap">
+      <div class="time" id="time">--:--</div>
+      <div class="date" id="date">로딩중...</div>
+    </div>
+  </header>
+  
+  <div class="grid">
+    <div class="card card-weather">
+      <div class="card-header">
+        <div class="card-title">오늘의 날씨</div>
+        <button class="refresh-btn" data-refresh="weather" title="새로고침">↻</button>
+      </div>
+      <div id="weather-content">
+        <div class="skeleton" style="height: 56px; margin-bottom: 16px;"></div>
+        <div class="skeleton" style="height: 40px;"></div>
+      </div>
+    </div>
+    
+    <div class="card card-stocks">
+      <div class="card-header">
+        <div class="card-title">주식</div>
+        <button class="refresh-btn" data-refresh="stocks" title="새로고침">↻</button>
+      </div>
+      <div class="stock-controls">
+        <input type="text" class="stock-search" id="stock-search" placeholder="종목명 또는 티커 검색 (예: apple, 005930, NVDA)" />
+        <button class="stock-add-btn" id="stock-add">추가</button>
+      </div>
+      <div id="stocks-content"><div class="loading">주식 정보를 가져오는 중...</div></div>
+    </div>
+    
+    <div class="card card-coins">
+      <div class="card-header">
+        <div class="card-title">코인</div>
+        <button class="refresh-btn" data-refresh="coins" title="새로고침">↻</button>
+      </div>
+      <div id="coins-content"><div class="loading">코인 정보를 가져오는 중...</div></div>
+    </div>
+    
+    <div class="card card-news">
+      <div class="card-header">
+        <div class="card-title">주요 뉴스</div>
+        <button class="refresh-btn" data-refresh="news" title="새로고침">↻</button>
+      </div>
+      <div id="news-content"><div class="loading">뉴스를 가져오는 중...</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ============ STORAGE (localStorage 기반) ============
+  const storage = {
+    get(key) {
+      try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+      catch (e) { return null; }
+    },
+    set(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+      catch (e) { return false; }
+    }
+  };
+  
+  const DEFAULT_STOCKS = [
+    { yahoo: 'TSLA', display: 'TSLA', name: '테슬라' },
+    { yahoo: '005935.KS', display: '005935', name: '삼성전자우' }
+  ];
+  let stocks = storage.get('stocks_v2') || [...DEFAULT_STOCKS];
+  function saveStocks() { storage.set('stocks_v2', stocks); }
+  
+  // ============ CORS PROXY (다중 폴백 + 내용 검증) ============
+  // 한 프록시가 rate limit/장애로 실패하거나 잘못된 컨텐츠를 반환하면 다음 프록시로 전환
+  const CORS_PROXIES = [
+    { name: 'codetabs', fn: url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}` },
+    { name: 'allorigins', fn: url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
+    { name: 'thingproxy', fn: url => `https://thingproxy.freeboard.io/fetch/${url}` },
+    { name: 'corsproxy', fn: url => `https://corsproxy.io/?${encodeURIComponent(url)}` }
+  ];
+  let currentProxyIdx = 0;
+  
+  // 자주 쓰는 응답 검증 함수
+  const isXml = text => /<(?:\?xml|rss|feed|channel|item)/i.test(text.slice(0, 500));
+  const isJson = text => { const t = text.trim(); return t.startsWith('{') || t.startsWith('['); };
+  
+  async function fetchProxied(url, validator = null, timeoutMs = 10000) {
+    const bustedUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+    let lastErr;
+    for (let i = 0; i < CORS_PROXIES.length; i++) {
+      const idx = (currentProxyIdx + i) % CORS_PROXIES.length;
+      const proxy = CORS_PROXIES[idx];
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        const res = await fetch(proxy.fn(bustedUrl), { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (!res.ok) {
+          lastErr = new Error(`HTTP ${res.status} (${proxy.name})`);
+          continue;
+        }
+        // 내용 검증: 잘못된 형식이면 다음 프록시 시도
+        if (validator) {
+          const text = await res.text();
+          if (!validator(text)) {
+            lastErr = new Error(`잘못된 응답 형식 (${proxy.name})`);
+            continue;
+          }
+          currentProxyIdx = idx;
+          return new Response(text);
+        }
+        currentProxyIdx = idx;
+        return res;
+      } catch (e) {
+        lastErr = new Error(`${e.name === 'AbortError' ? '타임아웃' : e.message} (${proxy.name})`);
+      }
+    }
+    throw lastErr || new Error('모든 프록시 실패');
+  }
+  
+  // ============ UTILS ============
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  
+  function stripHtml(html) {
+    if (!html) return '';
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+  }
+  
+  function formatKrw(num) {
+    if (num >= 1) return Math.round(num).toLocaleString();
+    return num.toFixed(2);
+  }
+  
+  // ============ CLOCK & GREETING ============
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('time').textContent = `${h}:${m}`;
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    document.getElementById('date').textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${days[now.getDay()]}요일`;
+  }
+  
+  function updateGreeting() {
+    const hour = new Date().getHours();
+    let greeting, sub;
+    if (hour >= 5 && hour < 12) { greeting = '좋은 아침이에요 ☀️'; sub = '오늘도 활기차게 시작해 보세요'; }
+    else if (hour >= 12 && hour < 18) { greeting = '좋은 오후예요 🌤️'; sub = '오후도 차분히 잘 보내세요'; }
+    else if (hour >= 18 && hour < 22) { greeting = '좋은 저녁이에요 🌆'; sub = '오늘 하루도 수고 많으셨어요'; }
+    else { greeting = '좋은 밤이에요 🌙'; sub = '편안한 밤 되세요'; }
+    document.getElementById('greeting').textContent = greeting;
+    document.getElementById('subgreeting').textContent = sub;
+  }
+  
+  // ============ WEATHER (Open-Meteo, CORS 지원) ============
+  async function fetchWeather() {
+    const container = document.getElementById('weather-content');
+    try {
+      const url = 'https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.9780&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=Asia/Seoul';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      
+      const code = data.current.weather_code;
+      const temp = Math.round(data.current.temperature_2m);
+      const feels = Math.round(data.current.apparent_temperature);
+      const humidity = data.current.relative_humidity_2m;
+      const max = Math.round(data.daily.temperature_2m_max[0]);
+      const min = Math.round(data.daily.temperature_2m_min[0]);
+      const info = getWeatherInfo(code);
+      
+      container.innerHTML = `
+        <div class="weather-main">
+          <div class="weather-icon">${info.icon}</div>
+          <div>
+            <div class="weather-temp">${temp}°</div>
+            <div class="weather-label">${info.label} · 서울</div>
+          </div>
+        </div>
+        <div class="weather-info">
+          <div class="weather-info-row"><span>체감온도</span><span>${feels}°</span></div>
+          <div class="weather-info-row"><span>최고 / 최저</span><span>${max}° / ${min}°</span></div>
+          <div class="weather-info-row"><span>습도</span><span>${humidity}%</span></div>
+        </div>
+      `;
+    } catch (e) {
+      container.innerHTML = `<div class="error-state">날씨 정보를 가져올 수 없어요<br><small style="opacity:0.6">${escapeHtml(e.message)}</small></div>`;
+    }
+  }
+  
+  function getWeatherInfo(code) {
+    const map = {
+      0: { icon: '☀️', label: '맑음' },
+      1: { icon: '🌤️', label: '대체로 맑음' },
+      2: { icon: '⛅', label: '구름 조금' },
+      3: { icon: '☁️', label: '흐림' },
+      45: { icon: '🌫️', label: '안개' }, 48: { icon: '🌫️', label: '짙은 안개' },
+      51: { icon: '🌦️', label: '약한 이슬비' }, 53: { icon: '🌦️', label: '이슬비' }, 55: { icon: '🌦️', label: '강한 이슬비' },
+      61: { icon: '🌧️', label: '약한 비' }, 63: { icon: '🌧️', label: '비' }, 65: { icon: '🌧️', label: '강한 비' },
+      71: { icon: '🌨️', label: '약한 눈' }, 73: { icon: '🌨️', label: '눈' }, 75: { icon: '❄️', label: '강한 눈' },
+      80: { icon: '🌦️', label: '소나기' }, 81: { icon: '🌧️', label: '강한 소나기' }, 82: { icon: '⛈️', label: '폭우' },
+      95: { icon: '⛈️', label: '뇌우' }, 96: { icon: '⛈️', label: '뇌우' }, 99: { icon: '⛈️', label: '강한 뇌우' }
+    };
+    return map[code] || { icon: '🌤️', label: '날씨' };
+  }
+  
+  // ============ COINS (CoinGecko, CORS 지원) ============
+  async function fetchCoins() {
+    const container = document.getElementById('coins-content');
+    try {
+      const url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,ripple&vs_currencies=krw&include_24hr_change=true';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      
+      const coins = [
+        { id: 'bitcoin', name: '비트코인', ticker: 'BTC' },
+        { id: 'ethereum', name: '이더리움', ticker: 'ETH' },
+        { id: 'ripple', name: '리플', ticker: 'XRP' }
+      ];
+      
+      container.innerHTML = coins.map(coin => {
+        const d = data[coin.id];
+        if (!d) return '';
+        const change = d.krw_24h_change || 0;
+        const changeClass = change >= 0 ? 'change-up' : 'change-down';
+        const arrow = change >= 0 ? '▲' : '▼';
+        return `
+          <div class="coin-item">
+            <div>
+              <div class="item-name">${coin.name}</div>
+              <div class="item-ticker">${coin.ticker}</div>
+            </div>
+            <div class="price-info">
+              <div class="item-price">₩${formatKrw(d.krw)}</div>
+              <div class="change-info ${changeClass}">${arrow} ${Math.abs(change).toFixed(2)}%</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      container.innerHTML = `<div class="error-state">코인 정보를 가져올 수 없어요<br><small style="opacity:0.6">${escapeHtml(e.message)}</small></div>`;
+    }
+  }
+  
+  // ============ NEWS (Google News RSS via 프록시) ============
+  const NEWS_FEEDS = [
+    { url: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko', category: '주요', count: 10 },
+    { url: `https://news.google.com/rss/search?q=${encodeURIComponent('경제 OR 금융 OR 증시')}&hl=ko&gl=KR&ceid=KR:ko`, category: '경제', count: 8 },
+    { url: `https://news.google.com/rss/search?q=${encodeURIComponent('IT OR 인공지능 OR 테크')}&hl=ko&gl=KR&ceid=KR:ko`, category: 'IT', count: 8 }
+  ];
+  const NEWS_DISPLAY_COUNT = 8;       // 2열 그리드에 맞춰 짝수
+  const NEWS_ROTATION_MS = 10000;     // 10초마다 회전
+  
+  let newsPool = [];
+  let newsRotationIndex = 0;
+  let newsRotationTimer = null;
+  
+  // 제목 기반 중복 제거 (Google News의 중복 기사 제거)
+  function dedupeNews(items) {
+    const seen = new Set();
+    return items.filter(item => {
+      const key = item.title.toLowerCase().replace(/\s+/g, '').slice(0, 40);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  
+  async function fetchNews() {
+    if (newsRotationTimer) { clearInterval(newsRotationTimer); newsRotationTimer = null; }
+    newsPool = [];
+    newsRotationIndex = 0;
+    
+    const container = document.getElementById('news-content');
+    container.innerHTML = '<div class="loading">뉴스를 가져오는 중...</div>';
+    
+    // 각 피드를 병렬로 가져오되, 도착하는 대로 즉시 풀에 추가 & 렌더 (빠른 첫 표시)
+    const tasks = NEWS_FEEDS.map(async feed => {
+      try {
+        const res = await fetchProxied(feed.url, isXml);
+        const xmlText = await res.text();
+        const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+        if (doc.querySelector('parsererror')) throw new Error('XML 파싱 오류');
+        
+        const items = Array.from(doc.querySelectorAll('item')).slice(0, feed.count);
+        if (items.length === 0) return;
+        
+        const parsed = items.map(item => ({
+          title: stripHtml(item.querySelector('title')?.textContent || ''),
+          summary: stripHtml(item.querySelector('description')?.textContent || '').slice(0, 70),
+          category: feed.category,
+          url: item.querySelector('link')?.textContent || '',
+          pubDate: item.querySelector('pubDate')?.textContent || ''
+        }));
+        
+        newsPool.push(...parsed);
+        newsPool = dedupeNews(newsPool);
+        newsPool.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+        renderNewsPage();
+      } catch (e) {
+        console.error(`뉴스 피드 실패 (${feed.category}):`, e.message);
+      }
+    });
+    
+    await Promise.allSettled(tasks);
+    
+    if (newsPool.length === 0) {
+      container.innerHTML = '<div class="error-state">뉴스를 가져올 수 없어요. 잠시 후 다시 시도해 주세요.</div>';
+      return;
+    }
+    
+    console.log(`뉴스 풀: ${newsPool.length}개, 표시: ${NEWS_DISPLAY_COUNT}개, 회전: ${newsPool.length > NEWS_DISPLAY_COUNT ? 'ON' : 'OFF'}`);
+    
+    // 풀이 표시 개수보다 많으면 10초마다 다음 페이지로 회전
+    if (newsPool.length > NEWS_DISPLAY_COUNT) {
+      newsRotationTimer = setInterval(() => {
+        newsRotationIndex = (newsRotationIndex + NEWS_DISPLAY_COUNT) % newsPool.length;
+        renderNewsPage();
+      }, NEWS_ROTATION_MS);
+    }
+  }
+  
+  function renderNewsPage() {
+    if (newsPool.length === 0) return;
+    const container = document.getElementById('news-content');
+    const count = Math.min(NEWS_DISPLAY_COUNT, newsPool.length);
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      items.push(newsPool[(newsRotationIndex + i) % newsPool.length]);
+    }
+    
+    container.innerHTML = items.map(item => `
+      <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="news-item">
+        <div class="news-category ${item.category}">${item.category}</div>
+        <div class="news-title">${escapeHtml(item.title)}</div>
+        ${item.summary ? `<div class="news-summary">${escapeHtml(item.summary)}...</div>` : ''}
+      </a>
+    `).join('');
+  }
+  
+  // ============ STOCKS (Yahoo Finance via 프록시) ============
+  async function fetchStockQuote(yahooTicker) {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooTicker)}?interval=1d&range=2d`;
+    const res = await fetchProxied(url, isJson);
+    const data = await res.json();
+    const result = data?.chart?.result?.[0];
+    if (!result || !result.meta) throw new Error('데이터 없음');
+    const meta = result.meta;
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose || meta.previousClose;
+    return {
+      price,
+      change_percent: prev ? ((price - prev) / prev) * 100 : 0,
+      currency: meta.currency || 'USD'
+    };
+  }
+  
+  async function searchYahoo(query) {
+    const url = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=10&newsCount=0`;
+    const res = await fetchProxied(url, isJson);
+    const data = await res.json();
+    const quotes = (data?.quotes || []).filter(q => q.quoteType === 'EQUITY' && q.symbol);
+    return quotes;
+  }
+  
+  async function fetchStocks() {
+    const container = document.getElementById('stocks-content');
+    if (stocks.length === 0) {
+      renderStocks([]);
+      return;
+    }
+    container.innerHTML = '<div class="loading">주식 정보를 가져오는 중...</div>';
+    
+    const results = await Promise.allSettled(stocks.map(s => fetchStockQuote(s.yahoo)));
+    const quotes = results.map(r => r.status === 'fulfilled' ? r.value : null);
+    renderStocks(quotes);
+  }
+  
+  function renderStocks(quotes) {
+    const container = document.getElementById('stocks-content');
+    if (stocks.length === 0) {
+      container.innerHTML = '<div class="empty-state">추적 중인 종목이 없어요.<br>위 검색창으로 종목을 추가해 보세요.</div>';
+      return;
+    }
+    
+    container.innerHTML = stocks.map((s, i) => {
+      const q = quotes ? quotes[i] : null;
+      let priceHtml;
+      if (q) {
+        const change = q.change_percent;
+        const changeClass = change >= 0 ? 'change-up' : 'change-down';
+        const arrow = change >= 0 ? '▲' : '▼';
+        const symbol = q.currency === 'USD' ? '$' : (q.currency === 'KRW' ? '₩' : '');
+        const priceStr = q.currency === 'USD' ? q.price.toFixed(2) : Math.round(q.price).toLocaleString();
+        priceHtml = `
+          <div class="price-info">
+            <div class="item-price">${symbol}${priceStr}</div>
+            <div class="change-info ${changeClass}">${arrow} ${Math.abs(change).toFixed(2)}%</div>
+          </div>
+        `;
+      } else {
+        priceHtml = `<div style="opacity: 0.4; font-size: 13px;">조회 실패</div>`;
+      }
+      return `
+        <div class="stock-item">
+          <div>
+            <div class="item-name">${escapeHtml(s.name)}</div>
+            <div class="item-ticker">${escapeHtml(s.display)}</div>
+          </div>
+          <div class="price-wrap">
+            ${priceHtml}
+            <button class="remove-btn" data-remove="${escapeHtml(s.yahoo)}" title="삭제">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  
+  async function handleAddStock() {
+    const input = document.getElementById('stock-search');
+    const query = input.value.trim();
+    if (!query) return;
+    
+    const btn = document.getElementById('stock-add');
+    btn.disabled = true;
+    btn.textContent = '검색중...';
+    
+    try {
+      const matches = await searchYahoo(query);
+      if (matches.length === 0) {
+        showToast('해당 종목을 찾을 수 없어요.');
+        return;
+      }
+      const best = matches[0];
+      
+      if (stocks.find(s => s.yahoo === best.symbol)) {
+        showToast(`${best.shortname || best.symbol}은(는) 이미 추가되어 있어요.`);
+        return;
+      }
+      
+      let display = best.symbol;
+      if (/\.(KS|KQ)$/.test(best.symbol)) {
+        display = best.symbol.split('.')[0];
+      }
+      
+      stocks.push({
+        yahoo: best.symbol,
+        display: display,
+        name: best.shortname || best.longname || best.symbol
+      });
+      
+      input.value = '';
+      saveStocks();
+      await fetchStocks();
+    } catch (e) {
+      showToast(`검색 실패: ${e.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '추가';
+    }
+  }
+  
+  function removeStock(yahooTicker) {
+    stocks = stocks.filter(s => s.yahoo !== yahooTicker);
+    saveStocks();
+    fetchStocks();
+  }
+  
+  // ============ TOAST ============
+  function showToast(msg) {
+    const existing = document.getElementById('toast');
+    if (existing) existing.remove();
+    const toast = document.createElement('div');
+    toast.id = 'toast';
+    toast.style.cssText = `
+      position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255,255,255,0.15);
+      color: white; padding: 12px 20px; border-radius: 10px; font-size: 14px;
+      backdrop-filter: blur(20px); z-index: 9999; animation: fadeIn 0.2s ease;
+    `;
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2800);
+  }
+  
+  // ============ ENVIRONMENT DETECTION ============
+  async function detectEnvironment() {
+    try {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=0&longitude=0&current=temperature_2m', { mode: 'cors' });
+      return r.ok ? 'web' : 'unknown';
+    } catch (e) { return 'sandbox'; }
+  }
+  
+  // ============ EVENT DELEGATION ============
+  document.addEventListener('click', (e) => {
+    const refreshBtn = e.target.closest('[data-refresh]');
+    if (refreshBtn) {
+      const target = refreshBtn.getAttribute('data-refresh');
+      refreshBtn.classList.add('spinning');
+      const fn = { weather: fetchWeather, news: fetchNews, stocks: fetchStocks, coins: fetchCoins }[target];
+      if (fn) {
+        Promise.resolve(fn()).finally(() => setTimeout(() => refreshBtn.classList.remove('spinning'), 500));
+      }
+      return;
+    }
+    const removeBtn = e.target.closest('[data-remove]');
+    if (removeBtn) {
+      removeStock(removeBtn.getAttribute('data-remove'));
+      return;
+    }
+    if (e.target.id === 'stock-add') {
+      handleAddStock();
+    }
+  });
+  
+  document.getElementById('stock-search').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleAddStock();
+  });
+  
+  // ============ INIT ============
+  async function init() {
+    updateGreeting();
+    updateClock();
+    setInterval(() => { updateClock(); updateGreeting(); }, 30000);
+    
+    // 환경 감지: file:// 로컬 파일 또는 샌드박스
+    if (location.protocol === 'file:') {
+      const banner = document.getElementById('env-banner');
+      banner.innerHTML = `<strong>⚠️ 로컬 파일에서 실행 중</strong><br>file:// 환경에서는 일부 CORS 프록시가 요청을 거부할 수 있어요. 안정적으로 사용하시려면 <a href="https://app.netlify.com/drop" target="_blank" style="color:#fcd34d;text-decoration:underline"><strong>Netlify Drop</strong></a>에 파일을 드래그해서 호스팅하세요. 가입 없이 1초면 됩니다.`;
+      banner.classList.add('show');
+    } else {
+      const env = await detectEnvironment();
+      if (env === 'sandbox') {
+        document.getElementById('env-banner').classList.add('show');
+      }
+    }
+    
+    fetchWeather();
+    fetchCoins();
+    fetchNews();
+    fetchStocks();
+  }
+  
+  init();
+</script>
